@@ -1,0 +1,19 @@
+fastapi>=0.115.0
+uvicorn[standard]>=0.30.0
+python-multipart>=0.0.9
+requests>=2.32.0
+yt-dlp>=2025.1.1
+streamlink>=7.0.0
+faster-whisper>=1.1.0
+numpy>=1.26.0
+websockets>=13.0
+
+# Fase 1: no agrega dependencias nuevas; usa faster-whisper y Ollama ya presentes.
+# Fase 2 (opcionales, no requeridas para arrancar): instalar manualmente si quieres reencuadre inteligente
+# opencv-python-headless>=4.8.0
+# mediapipe>=0.10.0
+# Fase 2 (cierre/diagnóstico): no agrega dependencias nuevas; usa OpenCV/mediapipe opcionales ya documentados.
+# Fase 3 (cierre/editor): no agrega dependencias nuevas; usa FFmpeg, numpy y faster-whisper ya presentes.
+# Fase 4 (cierre/audio): no agrega dependencias nuevas; usa FFmpeg para denoise/recorte/ducking/loudnorm y stdlib para plantillas/brand.
+# Fase 5: no agrega dependencias nuevas; sqlite3 y logging son stdlib. CUDA/NVENC/QSV/AMF son opcionales y caen a CPU.
+# Fase 6: no agrega dependencias nuevas; usa Ollama local para traducir y FFmpeg para exportar.

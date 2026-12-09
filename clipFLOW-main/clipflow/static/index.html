@@ -1,0 +1,480 @@
+﻿<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ClipFlow · Estudio local de shorts</title>
+<link rel="stylesheet" href="/static/style.css?v=2.0.0">
+<script src="/static/hls.min.js?v=1.6.0"></script>
+</head>
+<body>
+<div class="app">
+  <aside class="sidebar">
+    <div class="brand">
+      <span class="logo"><span>CF</span></span>
+      <div><strong>ClipFlow</strong><small>Estudio local</small></div>
+    </div>
+
+    <nav class="nav-list">
+      <button class="nav active" data-view="inicio"><span class="ico">⌂</span><span class="txt">Inicio</span></button>
+      <button class="nav" data-view="video"><span class="ico">✂</span><span class="txt">Clip video</span></button>
+      <button class="nav live-nav" data-view="vivo"><span class="ico">◉</span><span class="txt">En vivo</span><i class="dot"></i></button>
+      <button class="nav" data-view="clips"><span class="ico">▦</span><span class="txt">Mis clips</span></button>
+      <button class="nav" data-view="ajustes"><span class="ico">⚙</span><span class="txt">Ajustes</span></button>
+    </nav>
+
+    <div class="side-status">
+      <div class="status-head">Tu equipo</div>
+      <div class="status-line"><span class="led" id="ledOllama"></span><span>IA local</span><b id="ollamaText">…</b></div>
+      <div class="status-line"><span class="led" id="ledFfmpeg"></span><span>FFmpeg</span><b id="ffmpegText">…</b></div>
+      <div class="local-note">&#9679; 100% en tu PC · sin nube</div>
+    </div>
+    <div class="version">v2.1.0 · edita título y gancho en Mis clips</div>
+  </aside>
+
+  <main class="main">
+    <header class="topbar">
+      <div class="crumb"><span>ClipFlow</span><em>/</em><b id="crumb">Inicio</b></div>
+      <div class="top-actions">
+        <span class="pill"><i></i> Privado y local</span>
+        <button class="btn mini" data-go="clips">▦ Ver biblioteca</button>
+      </div>
+    </header>
+
+    <!-- INICIO -->
+    <section class="view active" id="view-inicio">
+      <div class="hero">
+        <div class="hero-copy">
+          <div class="eyebrow">TU ESTUDIO DE SHORTS, SIN NUBE</div>
+          <h1>Un link.<br><span>Clips listos para publicar.</span></h1>
+          <p>ClipFlow mira el video en tu computadora, encuentra los mejores momentos y les pone título, portada y subtítulos en español. Sin cuentas, sin tokens, sin esperar a la nube.</p>
+          <div class="hero-input">
+            <div class="hero-field"><span>🔗</span><input id="homeUrl" placeholder="Pega un link de YouTube, Twitch o Kick…" autocomplete="off"></div>
+            <button class="btn primary big" id="homeMake">Crear clips <b>→</b></button>
+          </div>
+          <div class="hero-hint">¿Es un MP4? <button class="link-btn" data-go="video">súbelo aquí</button> · El análisis empieza en segundos</div>
+        </div>
+        <div class="hero-art" aria-hidden="true">
+          <div class="glow"></div>
+          <div class="phone">
+            <div class="phone-top"><i></i><i></i><i></i></div>
+            <div class="phone-cover"><b>EL MOMENTO</b><small>que no esperabas</small></div>
+            <div class="phone-caps"><span>no</span><span>puede</span><span>ser</span></div>
+            <div class="phone-bottom">▶ &nbsp; 00:24 &nbsp; · &nbsp; 1080 × 1920</div>
+          </div>
+          <div class="float-chip chip-a">✂ 6 clips</div>
+          <div class="float-chip chip-b">ES  subtítulos</div>
+          <div class="float-chip chip-c">★ 92</div>
+        </div>
+      </div>
+
+      <div class="stat-row">
+        <div class="stat"><span>Clips creados</span><b id="statClips">0</b></div>
+        <div class="stat"><span>Privacidad</span><b>100% local</b></div>
+        <div class="stat"><span>Subida a la nube</span><b>ninguna</b></div>
+        <div class="stat"><span>Formato</span><b>9:16 · MP4</b></div>
+      </div>
+
+      <div class="cards">
+        <button class="big-card" data-go="video">
+          <div class="card-icon">✂</div><h3>Crear desde un video</h3>
+          <p>Pega un link o sube un MP4. Elige cuántos clips quieres y con qué encuadre.</p>
+          <span class="arrow">Empezar →</span>
+        </button>
+        <button class="big-card" data-go="vivo">
+          <div class="card-icon live">◉</div><h3>Recortar en vivo</h3>
+          <p>Mira el directo, deja que suba el hype y guarda el momento exacto con un clic.</p>
+          <span class="arrow">Abrir →</span>
+        </button>
+        <button class="big-card" data-go="clips">
+          <div class="card-icon">▦</div><h3>Mis clips</h3>
+          <p>Previsualiza, descarga y prepara el texto para YouTube o TikTok en un toque.</p>
+          <span class="arrow">Ver →</span>
+        </button>
+      </div>
+
+      <div class="section-head"><h3>Últimos clips</h3><button class="link-btn" data-go="clips">Ver todos →</button></div>
+      <div id="recentClips" class="clip-grid compact"></div>
+    </section>
+
+    <!-- CLIP VIDEO -->
+    <section class="view" id="view-video">
+      <header class="view-head"><h2>Crear clips</h2><p>Cada clip dura más de 60 s. Los vas viendo aquí mismo mientras se terminan.</p></header>
+
+      <div class="composer">
+        <div class="composer-main panel">
+          <div class="field-label">Link del video <span>o archivo local</span></div>
+          <div class="input-row">
+            <div class="input-wrap"><span>🔗</span><input id="videoUrl" placeholder="https://www.youtube.com/watch?v=…" autocomplete="off"></div>
+            <button class="btn primary big" id="btnMake">⚡ Hacer clips</button>
+          </div>
+          <label class="drop" id="dropZone">
+            <input type="file" id="videoFile" accept="video/*" hidden>
+            <span class="drop-ico">⬆</span>
+            <span><b>Arrastra tu MP4 aquí</b> o haz clic para elegirlo</span>
+            <small id="uploadName">Se procesa en tu equipo, nunca se sube</small>
+          </label>
+        </div>
+        <div class="composer-side panel">
+          <div class="side-title">Ajustes rápidos</div>
+          <div class="opt-grid">
+            <label>Duración mínima <input type="number" id="minLen" value="60" min="60" max="300"><small>mínimo 60 s</small></label>
+            <label>Duración máxima <input type="number" id="maxLen" value="120" min="60" max="300"><small>segundos</small></label>
+            <label>Cantidad <input type="number" id="clipCount" value="6" min="1" max="12"><small>clips</small></label>
+            <label>Encuadre <select id="layout">
+              <option value="auto">Automático</option>
+              <option value="face">Seguir cara</option>
+              <option value="streamer">Streamer</option>
+              <option value="center">Centrado</option>
+            </select><small id="layoutHint">Automático: sigue cara si hay</small></label>
+          </div>
+        </div>
+      </div>
+
+      <div class="panel" id="progressPanel" hidden>
+        <div class="row"><b>Progreso</b><span id="jobPct">0%</span></div>
+        <div class="progress"><div id="jobBar"></div></div>
+        <div class="row tiny muted"><span id="stepDownload">Descarga</span><span id="stepAnalyze">Análisis</span><span id="stepRender">Render</span></div>
+        <div class="muted tiny" id="jobMsg"></div>
+        <div class="log" id="jobLog"></div>
+      </div>
+
+      <div id="videoResults" class="clip-grid"></div>
+
+      <div class="panel" id="jobPreview" hidden>
+        <h3 id="jobPreviewTitle">Vista previa</h3>
+        <div class="clip-meta" id="jobPreviewMeta"></div>
+        <video id="jobPreviewVideo" controls playsinline></video>
+        <div class="muted tiny" id="jobPreviewCount"></div>
+        <div class="row"><a class="btn" id="jobPreviewDownload" href="#" download>Descargar MP4</a></div>
+      </div>
+    </section>
+
+    <!-- MIS CLIPS -->
+    <section class="view" id="view-clips">
+      <header class="view-head"><h2>Mis clips</h2><p>Revisa, edita, descarga y prepara tus clips para publicar.</p></header>
+      <div class="panel">
+        <input id="clipSearch" class="input" placeholder="Buscar por título…" autocomplete="off">
+        <div class="row">
+          <button class="filter active" data-filter="todos">Todos</button>
+          <button class="filter" data-filter="video">Video</button>
+          <button class="filter" data-filter="vivo">En vivo</button>
+        </div>
+      </div>
+      <div id="allClips" class="clip-grid"></div>
+      <div class="section-head"><h3>Proyectos por origen</h3><button class="link-btn" id="btnP6RefreshProjects">Actualizar</button></div>
+      <div id="phase6Projects" class="muted">Cargando proyectos...</div>
+    </section>
+
+    <!-- EN VIVO -->
+    <section class="view" id="view-vivo">
+      <header class="view-head"><h2>En vivo</h2><p>Graba el directo en un buffer local y corta el momento exacto.</p></header>
+      <div class="panel">
+        <div class="input-row">
+          <div class="input-wrap"><span>◉</span><input id="liveUrl" placeholder="https://twitch.tv/canal" autocomplete="off"></div>
+          <button class="btn primary" id="btnLiveStart">◉ Iniciar</button>
+          <button class="btn danger" id="btnLiveStop" hidden>Detener</button>
+          <div class="live-status" id="liveStatus" hidden>
+            <span class="live-status-dot"></span>
+            <span id="liveStatusText">Analizando · Buscando clips virales…</span>
+          </div>
+        </div>
+        <label class="toggle-row"><input type="checkbox" id="liveAuto" checked><span><b>Recorte automático</b><small>Corta en los picos de hype.</small></span></label>
+        <div class="row"><a id="liveOpen" href="#" class="link-btn">Abrir fuente</a></div>
+      </div>
+      <div class="live-layout">
+        <div class="panel live-screen" id="liveScreen">
+          <div class="live-stage">
+            <div id="livePlaceholder">Pega un enlace para verlo aquí.</div>
+            <iframe id="liveFrame" hidden allowfullscreen></iframe>
+            <video id="liveVideo" controls playsinline hidden></video>
+            <span class="badge" id="liveBadge" hidden>EN VIVO</span>
+          </div>
+          <div class="row live-bar"><button class="btn mini" id="btnMute">🔊 Sonido</button><button class="btn mini" id="btnExpand">⛶ Pantalla completa</button></div>
+        </div>
+        <div class="panel">
+          <div id="previewStatus" class="muted">Pega un enlace para verlo aquí.</div>
+          <div class="row"><b>Hype</b><span id="hypeVal">0</span><span id="hypeTag" class="muted">calibrando</span></div>
+          <div class="progress"><div id="hypeBar"></div></div>
+          <div id="hypeLabel" class="muted tiny">calibrando…</div>
+          <div class="hype-chart-wrap">
+            <canvas id="hypeChart"></canvas>
+            <div class="hype-chart-axis"><span>0</span><b>72 · corte automático</b><span>100</span></div>
+          </div>
+          <div id="bufferInfo" class="muted tiny">Buffer 0 s</div>
+          <div id="eventFeed" class="log">Sin eventos todavía.</div>
+          <label class="field-row stack"><span>Título del clip (opcional)</span><input id="liveClipTitle" class="input"></label>
+          <button class="btn primary" id="btnClipNow">✂ Clip ahora</button>
+          <div id="liveClips" class="clip-grid compact"></div>
+          <div class="section-head"><h4>Último clip</h4></div>
+          <video id="lastClipVideo" controls playsinline hidden></video>
+          <div id="lastClipEmpty" class="muted">Sin clips del directo todavía.</div>
+          <button class="btn danger" id="lastClipDelete" hidden>Eliminar este clip</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- AJUSTES -->
+    <section class="view" id="view-ajustes">
+      <header class="view-head"><h2>Ajustes</h2><p>Preferencias locales. Las variables de entorno tienen prioridad sobre este archivo.</p></header>
+      <div class="panel" id="settingsInfo"></div>
+
+      <h3>Fase 1 &middot; Selección de momentos</h3>
+      <div class="settings-form" id="phase1Settings">
+        <label class="toggle-row"><input type="checkbox" id="p1Enabled"><span><b>Activar Fase 1</b><small>Mejora la selección de momentos.</small></span></label>
+        <label class="toggle-row"><input type="checkbox" id="p1Pre"><span><b>Pre-transcripción ligera</b><small>Transcribe con Whisper tiny antes de elegir clips.</small></span></label>
+        <label class="field-row"><span>Modelo pre-transcripción</span><select id="p1PreModel"><option value="tiny">tiny</option><option value="base">base</option><option value="small">small</option><option value="medium">medium</option></select></label>
+        <label class="toggle-row"><input type="checkbox" id="p1Sem"><span><b>Puntuación semántica con Ollama</b><small>Si falla, usa el método actual.</small></span></label>
+        <div class="weights-grid">
+          <label class="field-row stack"><span>Peso semántico</span><input type="number" id="p1WSem" min="0" max="1" step="0.05" value="0.45"></label>
+          <label class="field-row stack"><span>Peso volumen</span><input type="number" id="p1WVol" min="0" max="1" step="0.05" value="0.30"></label>
+          <label class="field-row stack"><span>Peso visual</span><input type="number" id="p1WVis" min="0" max="1" step="0.05" value="0.25"></label>
+        </div>
+        <label class="toggle-row"><input type="checkbox" id="p1Snap"><span><b>Corte por frases/pausas</b><small>Ajusta inicio y fin a pausas naturales.</small></span></label>
+        <div class="row"><button class="btn primary" id="btnSaveSettings">Guardar ajustes Fase 1</button><span class="muted" id="settingsMsg"></span></div>
+      </div>
+
+        <h3>Fase 3 &middot; Editor de clips</h3>
+        <p class="muted">Ajusta inicio/fin, edita subtítulos, genera vista previa rápida y re-renderiza sin perder la versión anterior.</p>
+        <div class="settings-form" id="phase3Settings">
+          <label class="toggle-row"><input type="checkbox" id="p3Enabled"><span><b>Activar editor de clips</b><small>Permite editar clips desde Mis clips.</small></span></label>
+          <label class="field-row stack"><span>Días para conservar ventana fuente (±30 s)</span><input type="number" id="p3WindowDays" min="1" max="90" step="1" value="7"><small>Al expirar, el editor solo permitirá recortar dentro del rango del clip.</small></label>
+          <label class="toggle-row"><input type="checkbox" id="p3Preview"><span><b>Vista previa rápida</b><small>Genera preview 540x960 sin portada para revisar antes del render final.</small></span></label>
+          <label class="toggle-row"><input type="checkbox" id="p3Retrans"><span><b>Re-transcribir solo tramos nuevos</b><small>Si amplías el clip, transcribe solo la extensión con solape y conserva palabras existentes.</small></span></label>
+          <div class="row"><button class="btn primary" id="btnSaveSettings3">Guardar ajustes Fase 3</button><span class="muted" id="settingsMsg3"></span></div>
+        </div>
+
+        <h3>Fase 4 &middot; Acabado visual y audio</h3>
+        <p class="muted">Plantillas de subt&iacute;tulos, kit de marca, zoom din&aacute;mico y mejoras de audio. Todo opcional; si falta un recurso o filtro, ClipFlow lo omite con aviso.</p>
+        <div class="settings-form" id="phase4Settings">
+          <label class="toggle-row"><input type="checkbox" id="p4Enabled"><span><b>Activar Fase 4</b><small>Aplica mejoras visuales/audio al render final.</small></span></label>
+
+          <h4>Plantillas de subt&iacute;tulos</h4>
+          <div class="row">
+            <label class="field-row" style="flex:1"><span>Plantilla activa</span><select id="p4Template"></select></label>
+            <button class="btn" id="btnP4TemplateNew" type="button">Nueva</button>
+            <button class="btn primary" id="btnP4TemplateSave" type="button">Guardar plantilla</button>
+            <button class="btn danger" id="btnP4TemplateDelete" type="button">Borrar</button>
+          </div>
+          <div class="weights-grid">
+            <label class="field-row"><span>Nombre</span><input id="p4TplName" type="text" maxlength="60"></label>
+            <label class="field-row"><span>Fuente</span><input id="p4TplFont" type="text" placeholder="Arial"></label>
+            <label class="field-row"><span>Tama&ntilde;o</span><input id="p4TplSize" type="number" min="24" max="120" step="1"></label>
+            <label class="field-row"><span>Color texto</span><input id="p4TplColor" type="color" value="#FFFFFF"></label>
+            <label class="field-row"><span>Color borde</span><input id="p4TplOutlineColor" type="color" value="#000000"></label>
+            <label class="field-row"><span>Borde</span><input id="p4TplOutline" type="number" min="0" max="12" step="1"></label>
+            <label class="field-row"><span>Sombra</span><input id="p4TplShadow" type="number" min="0" max="8" step="1"></label>
+            <label class="field-row"><span>Posici&oacute;n</span><select id="p4TplPos"><option value="bottom">Abajo</option><option value="center">Centro</option><option value="top">Arriba</option></select></label>
+            <label class="field-row"><span>Animaci&oacute;n</span><select id="p4TplAnim"><option value="none">Ninguna</option><option value="pop">Pop</option><option value="karaoke">Karaoke</option></select></label>
+          </div>
+          <label class="toggle-row"><input type="checkbox" id="p4TplUpper"><span><b>May&uacute;sculas</b><small>Convierte el texto de subt&iacute;tulos a may&uacute;sculas.</small></span></label>
+          <label class="toggle-row"><input type="checkbox" id="p4Keywords"><span><b>Keywords destacadas</b><small>Resalta palabras clave con color de marca o plantilla.</small></span></label>
+          <label class="toggle-row"><input type="checkbox" id="p4Emojis"><span><b>Emojis contextuales</b><small>A&ntilde;ade emojis locales/reglas simples; si falla, no bloquea.</small></span></label>
+          <div id="p4TplPreview" class="muted tiny"></div>
+
+          <h4>Kit de marca</h4>
+          <label class="toggle-row"><input type="checkbox" id="p4BrandEnabled"><span><b>Activar kit de marca</b><small>Logo, color de marca e intro/outro opcionales.</small></span></label>
+          <div class="weights-grid">
+            <label class="field-row"><span>Color de marca</span><input id="p4BrandColor" type="color" value="#FFD54A"></label>
+            <label class="toggle-row"><input type="checkbox" id="p4BrandKeywordColor" checked><span><b>Usar color de marca en keywords</b></span></label>
+          </div>
+          <div class="row"><label class="toggle-row"><input type="checkbox" id="p4LogoEnabled"><span><b>Logo</b></span></label><select id="p4LogoPos"><option value="top-left">Arriba izq.</option><option value="top-right">Arriba der.</option><option value="bottom-left">Abajo izq.</option><option value="bottom-right" selected>Abajo der.</option></select><input id="p4LogoSize" type="number" min="4" max="30" value="12" title="Tama&ntilde;o %"><input id="p4LogoOpacity" type="number" min="0.05" max="1" step="0.05" value="0.85" title="Opacidad"></div>
+          <div class="row"><input id="p4LogoFile" type="file" accept=".png,image/png"><button class="btn" id="btnP4LogoUpload" type="button">Subir logo</button><button class="btn danger" id="btnP4LogoDelete" type="button">Borrar logo</button></div>
+          <div class="row"><label class="toggle-row"><input type="checkbox" id="p4IntroEnabled"><span><b>Intro</b></span></label><input id="p4IntroFile" type="file" accept="video/*"><button class="btn" id="btnP4IntroUpload" type="button">Subir intro</button><button class="btn danger" id="btnP4IntroDelete" type="button">Borrar</button></div>
+          <div class="row"><label class="toggle-row"><input type="checkbox" id="p4OutroEnabled"><span><b>Outro</b></span></label><input id="p4OutroFile" type="file" accept="video/*"><button class="btn" id="btnP4OutroUpload" type="button">Subir outro</button><button class="btn danger" id="btnP4OutroDelete" type="button">Borrar</button></div>
+          <div class="muted tiny" id="p4BrandStatus">Logo: no &middot; Intro: no &middot; Outro: no</div>
+
+          <h4>Zoom din&aacute;mico</h4>
+          <label class="toggle-row"><input type="checkbox" id="p4ZoomEnabled"><span><b>Zoom din&aacute;mico leve</b><small>Reduce suavemente la ventana de crop (5&ndash;10%) y escala una sola vez a 1080x1920.</small></span></label>
+          <div class="weights-grid">
+            <label class="field-row"><span>Cantidad %</span><input id="p4ZoomAmount" type="number" min="5" max="10" value="6"></label>
+            <label class="field-row"><span>Separaci&oacute;n m&iacute;n. (s)</span><input id="p4ZoomGap" type="number" min="2" max="30" step="0.5" value="8"></label>
+            <label class="field-row"><span>M&aacute;x. por clip</span><input id="p4ZoomMax" type="number" min="1" max="10" value="3"></label>
+          </div>
+
+          <h4>Audio</h4>
+          <label class="toggle-row"><input type="checkbox" id="p4Loudnorm" checked><span><b>Normalizar volumen (loudnorm)</b><small>Activo por defecto.</small></span></label>
+          <div class="row"><label class="toggle-row"><input type="checkbox" id="p4Denoise"><span><b>Reducci&oacute;n de ruido suave</b></span></label><select id="p4DenoiseMode"><option value="auto">Auto</option><option value="afftdn">afftdn</option><option value="anlmdn">anlmdn</option></select></div>
+          <div class="row"><label class="toggle-row"><input type="checkbox" id="p4SilenceTrim"><span><b>Recortar silencios largos</b></span></label><label class="field-row"><span>Silencio m&iacute;n. (s)</span><input id="p4SilenceMin" type="number" min="0.3" max="10" step="0.1" value="0.8"></label><label class="field-row"><span>Mantener (s)</span><input id="p4SilenceKeep" type="number" min="0" max="2" step="0.05" value="0.15"></label></div>
+          <div class="row"><label class="toggle-row"><input type="checkbox" id="p4MusicEnabled"><span><b>M&uacute;sica de fondo</b></span></label><select id="p4MusicTrack"><option value="">(Sin m&uacute;sica)</option></select><input id="p4MusicFile" type="file" accept="audio/*"><button class="btn" id="btnP4MusicUpload" type="button">Subir m&uacute;sica</button></div>
+          <div class="weights-grid"><label class="field-row"><span>Volumen m&uacute;sica (dB)</span><input id="p4MusicVol" type="number" min="-40" max="0" step="1" value="-18"></label><label class="toggle-row"><input type="checkbox" id="p4MusicDuck" checked><span><b>Ducking b&aacute;sico</b></span></label></div>
+
+          <h4>Overlay</h4>
+          <div class="row"><label class="toggle-row"><input type="checkbox" id="p4Progress"><span><b>Barra de progreso</b></span></label><select id="p4ProgressPos"><option value="bottom">Abajo</option><option value="top">Arriba</option></select><input id="p4ProgressH" type="number" min="2" max="20" value="6"><input id="p4ProgressColor" type="color" value="#FFD54A"></div>
+
+          <div class="row"><button class="btn primary" id="btnSaveSettings4">Guardar ajustes Fase 4</button><span class="muted" id="settingsMsg4"></span></div>
+        </div>
+
+        <h3>Fase 5 &middot; Rendimiento y robustez</h3>
+        <p class="muted">GPU con caída a CPU, cola persistente SQLite, chequeo de dependencias y registro a archivo. Todo local y opcional.</p>
+        <div class="settings-form" id="phase5Settings">
+          <label class="toggle-row"><input type="checkbox" id="p5Enabled"><span><b>Activar Fase 5</b><small>Mejoras de rendimiento y robustez.</small></span></label>
+
+          <h4>GPU y codificación</h4>
+          <label class="toggle-row"><input type="checkbox" id="p5Gpu"><span><b>Usar GPU si está disponible</b><small>Si no hay NVENC/QSV/AMF o CUDA, ClipFlow usa CPU x264/Whisper CPU.</small></span></label>
+          <label class="field-row"><span>Encoder preferido</span><select id="p5Encoder"><option value="auto">Automático</option><option value="nvenc">NVIDIA NVENC</option><option value="qsv">Intel QSV</option><option value="amf">AMD AMF</option><option value="cpu">CPU x264</option></select></label>
+          <label class="toggle-row"><input type="checkbox" id="p5GpuWhisper"><span><b>Whisper en GPU (CUDA)</b><small>Si PyTorch/CUDA no está disponible, transcribe en CPU.</small></span></label>
+
+          <h4>Cola de trabajos</h4>
+          <label class="toggle-row"><input type="checkbox" id="p5Queue"><span><b>Persistencia SQLite</b><small>Guarda estado, permite cancelar, reintentar y reanudar tras reiniciar.</small></span></label>
+          <label class="toggle-row"><input type="checkbox" id="p5Resume"><span><b>Reanudar al iniciar</b><small>Relanza trabajos interrumpidos por un cierre de la aplicación.</small></span></label>
+          <label class="field-row"><span>Concurrencia del lote</span><input id="p5BatchConcurrency" type="number" min="1" max="4" step="1" value="2"></label>
+          <label class="field-row stack"><span>Procesar varios videos (uno por línea)</span><textarea id="p5BatchSources" rows="3" placeholder="https://... o ruta\video.mp4"></textarea></label>
+          <div class="row"><button class="btn" id="btnP5Batch" type="button">Procesar lote</button><button class="btn" id="btnP5RefreshJobs" type="button">Actualizar cola</button></div>
+          <div class="muted tiny" id="p5QueueStatus">Cola: cargando...</div>
+
+          <h4>Dependencias</h4>
+          <label class="toggle-row"><input type="checkbox" id="p5DepsStart"><span><b>Comprobar al arrancar</b><small>Muestra avisos y pasos para arreglar FFmpeg, yt-dlp, Ollama, Node y GPU.</small></span></label>
+          <div class="row"><button class="btn" id="btnP5CheckDeps" type="button">Comprobar ahora</button><button class="btn" id="btnP5UpdateYtdlp" type="button">Actualizar yt-dlp</button></div>
+          <div class="muted tiny" id="p5Deps">Estado: cargando...</div>
+
+          <h4>Registro</h4>
+          <label class="toggle-row"><input type="checkbox" id="p5Log"><span><b>Guardar registro en archivo</b><small>data/logs/clipflow.log con rotación (2 MB, 5 copias).</small></span></label>
+          <label class="field-row"><span>Nivel</span><select id="p5LogLevel"><option value="debug">Debug</option><option value="info">Info</option><option value="warning">Avisos</option><option value="error">Errores</option></select></label>
+          <pre class="log" id="p5LogLines">Cargando registro...</pre>
+
+          <div class="row"><button class="btn primary" id="btnSaveSettings5">Guardar ajustes Fase 5</button><span class="muted" id="settingsMsg5"></span></div>
+        </div>
+
+        <h3>Fase 6 &middot; Proyectos y exportación</h3>
+        <p class="muted">Agrupa clips por origen, exporta al mismo clip en 9:16, 1:1 y 16:9, y traduce subtítulos con Ollama local.</p>
+        <div class="settings-form" id="phase6Settings">
+          <label class="toggle-row"><input type="checkbox" id="p6Enabled"><span><b>Activar Fase 6</b><small>Mejoras de experiencia de producto.</small></span></label>
+          <label class="toggle-row"><input type="checkbox" id="p6Projects"><span><b>Proyectos por video de origen</b><small>Agrupa clips y reutiliza el análisis ya guardado.</small></span></label>
+          <label class="toggle-row"><input type="checkbox" id="p6Export"><span><b>Exportar en otros formatos</b><small>Genera copias 1:1 y 16:9 sin recortar contenido.</small></span></label>
+          <div class="row">
+            <label class="toggle-row"><input type="checkbox" id="p6Square"><span><b>1:1</b></span></label>
+            <label class="toggle-row"><input type="checkbox" id="p6Wide"><span><b>16:9</b></span></label>
+          </div>
+          <label class="toggle-row"><input type="checkbox" id="p6Translate"><span><b>Traducir subtítulos con Ollama</b><small>Si Ollama no está activo, avisa y deja el SRT original.</small></span></label>
+          <div class="weights-grid">
+            <label class="field-row"><span>Idioma origen</span><select id="p6SourceLang"><option value="es">Español</option><option value="en">Inglés</option><option value="fr">Francés</option><option value="de">Alemán</option><option value="it">Italiano</option><option value="pt">Portugués</option></select></label>
+            <label class="field-row"><span>Idioma destino</span><select id="p6TargetLang"><option value="en">Inglés</option><option value="es">Español</option><option value="fr">Francés</option><option value="de">Alemán</option><option value="it">Italiano</option><option value="pt">Portugués</option></select></label>
+          </div>
+          <div class="row"><button class="btn primary" id="btnSaveSettings6">Guardar ajustes Fase 6</button><span class="muted" id="settingsMsg6"></span></div>
+        </div>
+
+        <h3>Fase 2 · Reencuadre inteligente</h3>
+        <p class="muted">Sigue la cara principal, suaviza el movimiento y permite modo Streamer. Si falta una dependencia, usa encuadre centrado y avisa.</p>
+        <div class="settings-form" id="phase2Settings">
+          <label class="toggle-row"><input type="checkbox" id="p2Enabled"><span><b>Activar Fase 2</b><small>Habilita reencuadre inteligente en clips.</small></span></label>
+          <label class="field-row"><span>Modo por defecto</span><select id="p2Mode"><option value="auto">Automático</option><option value="face">Seguir cara</option><option value="streamer">Streamer</option><option value="center">Centrado</option></select></label>
+          <label class="field-row"><span>Detector</span><select id="p2Detector"><option value="auto">Auto (MediaPipe→YuNet→Haar)</option><option value="mediapipe">MediaPipe</option><option value="yunet">YuNet</option><option value="haar">Haar</option></select></label>
+          <div class="weights-grid">
+            <label class="field-row"><span>FPS muestreo</span><input type="number" id="p2Fps" min="1" max="15" step="1"></label>
+            <label class="field-row"><span>Suavizado</span><select id="p2Smooth"><option value="moving_average">Media móvil</option><option value="kalman">Kalman</option><option value="ema">EMA</option></select></label>
+            <label class="field-row"><span>Zona muerta %</span><input type="number" id="p2DeadZone" min="0" max="30" step="1"></label>
+          </div>
+          <label class="toggle-row"><input type="checkbox" id="p2Speaker"><span><b>Priorizar quien habla</b><small>Usa cara grande/centrada y actividad de voz; movimiento de boca solo si hay landmarks.</small></span></label>
+          <div class="row">
+            <button class="btn primary" id="btnSaveSettings2">Guardar ajustes Fase 2</button>
+            <span class="muted" id="settingsMsg2"></span>
+          </div>
+          <div class="facecam-box">
+            <h4>Modo Streamer · Facecam por canal</h4>
+            <p class="muted small">Dibuja el rectángulo de la facecam una vez. Se guarda por canal/fuente y se reutiliza en automático/en vivo.</p>
+            <div class="row">
+              <input id="facecamSource" class="input" placeholder="Fuente/canal (URL o archivo)" />
+              <button class="btn" id="btnLoadFacecamFrame">Cargar frame</button>
+              <button class="btn" id="btnLoadFacecamPreset">Cargar preset</button>
+              <button class="btn danger" id="btnDeleteFacecamPreset">Borrar preset</button>
+            </div>
+            <div class="facecam-editor">
+              <img id="facecamFrame" alt="Frame para definir facecam" />
+              <div id="facecamRect" class="facecam-rect" hidden></div>
+            </div>
+            <div class="row"><span class="muted" id="facecamMsg">Sin preset cargado.</span><button class="btn primary" id="btnSaveFacecamPreset">Guardar facecam</button></div>
+          </div>
+        </div>
+
+        <h3>Cómo funciona</h3>
+        <div class="how-grid">
+          <div><b>1 · Audio</b><p>Se mide el volumen para encontrar picos, sin transcribir todo el video.</p></div>
+          <div><b>2 · Voz</b><p>faster-whisper transcribe fragmentos elegidos; en Fase 1 puede pre-transcribir completo con tiny.</p></div>
+          <div><b>3 · IA</b><p>Ollama puntúa semántica y escribe título/gancho. Sin internet, sin claves.</p></div>
+          <div><b>4 · Video</b><p>FFmpeg crea portada, título fijo, subtítulos karaoke y reencuadre inteligente en 1080&times;1920.</p></div>
+        </div>
+
+        <h3>Nota para YouTube</h3>
+        <p class="muted">Si YouTube pide verificación, cierra ClipFlow, inicia sesión en tu navegador y define <code>CLIPFLOW_COOKIES_BROWSER=chrome</code> antes de volver a abrirlo.</p>
+    </section>
+  </main>
+</div>
+
+<div class="modal" id="modal" hidden>
+  <div class="modal-backdrop" data-close></div>
+  <div class="modal-card">
+    <button class="modal-close" id="modalClose" title="Cerrar">×</button>
+    <div class="modal-video"><video id="modalVideo" controls playsinline></video></div>
+        <div class="modal-info editor-info">
+      <h3 id="modalTitle">Clip</h3>
+      <div class="clip-meta" id="modalMeta"></div>
+      <div class="muted tiny" id="modalEditHint"></div>
+
+      <div class="edit-block">
+        <label class="edit-label">T&iacute;tulo
+          <input id="modalEditTitle" type="text" maxlength="120" placeholder="T&iacute;tulo del clip">
+        </label>
+        <label class="edit-label">Gancho / descripci&oacute;n corta
+          <textarea id="modalEditHook" rows="2" maxlength="200" placeholder="Gancho breve para el clip"></textarea>
+        </label>
+      </div>
+
+      <div class="editor-box" id="editorBox">
+        <div class="editor-head">
+          <h4>Editor de clip</h4>
+          <span class="muted tiny" id="editorStatus">Cargando editor...</span>
+        </div>
+        <div class="editor-notice" id="editorNotice" hidden></div>
+        <div class="timeline-wrap">
+          <canvas id="editorWave" width="900" height="80"></canvas>
+          <div class="timeline-markers" id="editorMarkers"></div>
+          <div class="timeline-handles">
+            <input type="range" id="editorStart" min="0" max="100" step="0.1" value="0">
+            <input type="range" id="editorEnd" min="0" max="100" step="0.1" value="100">
+          </div>
+          <div class="timeline-labels"><span id="editorStartLabel">0.0s</span><span id="editorPlayLabel">0.0s</span><span id="editorEndLabel">0.0s</span></div>
+        </div>
+        <div class="editor-grid">
+          <label class="edit-label">Inicio (s)<input id="editorStartNum" type="number" step="0.1"></label>
+          <label class="edit-label">Fin (s)<input id="editorEndNum" type="number" step="0.1"></label>
+          <label class="edit-label">Plantilla subt&iacute;tulos<select id="editorTemplate"></select></label>
+          <div class="muted tiny" id="editorTemplatePreview"></div>
+          <div class="edit-label"><span>Atajos</span><div class="muted tiny">Espacio: play/pausa · Flechas: &plusmn;0.1s · [ inicio · ] fin</div></div>
+        </div>
+        <div class="subtitle-editor">
+          <div class="editor-head"><h4>Subt&iacute;tulos</h4><span class="muted tiny">Edita texto, divide o une frases. Se conserva el tiempo por palabra proporcionalmente.</span></div>
+          <div id="subtitleList" class="subtitle-list"></div>
+        </div>
+        <div class="editor-actions">
+          <button id="btnPreviewEdit" class="btn">Vista previa 540x960</button>
+          <button id="btnRenderEdit" class="btn primary">Re-renderizar</button>
+          <button id="btnCancelEdit" class="btn" hidden>Cancelar</button>
+          <button id="btnRestoreEdit" class="btn">Restaurar versi&oacute;n anterior</button>
+        </div>
+        <div class="progress" id="editorProgress"><div id="editorBar"></div></div>
+        <div class="muted tiny" id="editorMsg"></div>
+        <video id="editorPreviewVideo" class="editor-preview" controls playsinline hidden></video>
+      </div>
+
+      <div class="caption-box" id="modalCaption"></div>
+      <div class="clip-actions modal-actions">
+        <button id="modalSave" class="pubBtn">Guardar cambios</button>
+        <button id="modalYt" class="pubBtn">YouTube</button>
+        <button id="modalTt" class="pubBtn">TikTok</button>
+        <button id="modalCopy">Copiar texto</button>
+        <a id="modalDownload" href="#" download>MP4</a>
+        <button id="modalFolder">Carpeta</button>
+        <button id="btnExportSquare" class="pubBtn" title="Exportar 1:1">1:1</button>
+        <button id="btnExportWide" class="pubBtn" title="Exportar 16:9">16:9</button>
+        <button id="btnTranslateSrt" class="pubBtn" title="Traducir SRT">Traducir SRT</button>
+        <button id="modalDelete" class="delBtn">Eliminar</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div id="toast" class="toast" hidden></div>
+<script src="/static/app.js?v=2.0.0"></script>
+</body>
+</html>

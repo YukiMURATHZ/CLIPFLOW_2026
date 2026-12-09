@@ -1,0 +1,292 @@
+name: CI/CD Pipeline
+
+on:
+  push:
+    branches: [main, develop]
+  pull_request:
+    branches: [main]
+  release:
+    types: [published]
+  schedule:
+    - cron: '0 2 * * MON'  # Weekly dependency check
+
+env:
+  PYTHON_VERSION: '3.11'
+  POETRY_VERSION: '1.8.0'
+
+jobs:
+  # ============================================================
+  # LINT & FORMAT
+  # ============================================================
+  lint:
+    name: Lint & Format (ruff)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+      - name: Install ruff
+        run: pip install ruff
+      - name: Check format
+        run: ruff format --check .
+      - name: Lint
+        run: ruff check .
+
+  # ============================================================
+  # TYPE CHECK
+  # ============================================================
+  typecheck:
+    name: Type Check (mypy)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+      - name: Install dependencies
+        run: |
+          pip install -e ".[dev,reframe]"
+          pip install mypy
+      - name: Type check
+        run: mypy clipflow --config-file pyproject.toml
+
+  # ============================================================
+  # SECURITY SCAN
+  # ============================================================
+  security:
+    name: Security Scan (bandit)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+      - name: Install bandit
+        run: pip install bandit
+      - name: Security scan
+        run: bandit -r clipflow -f json -o bandit-report.json || true
+      - name: Upload security report
+        uses: actions/upload-artifact@v4
+        with:
+          name: bandit-report
+          path: bandit-report.json
+
+  # ============================================================
+  # TESTS (matrix)
+  # ============================================================
+  test:
+    name: Tests (Python ${{ matrix.python-version }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ['3.10', '3.11', '3.12']
+    steps:
+      - uses: actions/checkout@v4
+      - name: Set up Python ${{ matrix.python-version }}
+        uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+      - name: Install system deps
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq ffmpeg
+      - name: Install dependencies
+        run: |
+          pip install -e ".[dev,reframe]"
+      - name: Run tests
+        run: pytest --cov=clipflow --cov-report=xml --cov-report=term-missing
+      - name: Upload coverage
+        uses: codecov/codecov-action@v4
+        with:
+          files: ./coverage.xml
+          flags: unittests
+          name: coverage-${{ matrix.python-version }}
+
+  # ============================================================
+  # BUILD WINDOWS EXE (PyInstaller --onedir)
+  # ============================================================
+  build-windows:
+    name: Build Windows EXE (onedir)
+    runs-on: windows-latest
+    needs: [lint, typecheck, test]
+    if: github.event_name == 'release' || github.event_name == 'workflow_dispatch'
+    steps:
+      - uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+          cache: 'pip'
+      - name: Install system deps
+        run: |
+          choco install ffmpeg -y --no-progress
+          refreshenv
+      - name: Install dependencies
+        run: |
+          pip install -e ".[dev,reframe]"
+          pip install pyinstaller
+      - name: Build EXE (onedir with Whisper model)
+        run: |
+          python build_exe.py
+      - name: Verify EXE
+        run: |
+          ./dist/ClipFlow/ClipFlow.exe --version || echo "Version check failed (expected for GUI app)"
+          ls -la dist/ClipFlow/ClipFlow.exe
+      - name: Upload artifact (EXE dir)
+        uses: actions/upload-artifact@v4
+        with:
+          name: ClipFlow-Windows-${{ github.ref_name }}
+          path: dist/ClipFlow/
+          retention-days: 30
+
+  # ============================================================
+  # BUILD WINDOWS INSTALLER (Inno Setup)
+  # ============================================================
+  build-installer:
+    name: Build Windows Installer
+    runs-on: windows-latest
+    needs: [build-windows]
+    if: github.event_name == 'release' || github.event_name == 'workflow_dispatch'
+    steps:
+      - uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+          cache: 'pip'
+      - name: Install Inno Setup
+        run: |
+          choco install innosetup -y --no-progress
+          refreshenv
+      - name: Install system deps
+        run: |
+          choco install ffmpeg -y --no-progress
+          refreshenv
+      - name: Install dependencies
+        run: |
+          pip install -e ".[dev,reframe]"
+      - name: Download EXE artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: ClipFlow-Windows-${{ github.ref_name }}
+          path: dist/ClipFlow/
+      - name: Build Installer
+        run: |
+          python build_installer.py
+      - name: Verify Installer
+        run: |
+          ls -la installer_output/
+      - name: Upload artifact (Installer)
+        uses: actions/upload-artifact@v4
+        with:
+          name: ClipFlow-Installer-${{ github.ref_name }}
+          path: installer_output/ClipFlow_Setup_v*.exe
+          retention-days: 30
+
+  # ============================================================
+  # BUILD LINUX BINARY (for CI testing)
+  # ============================================================
+  build-linux:
+    name: Build Linux Binary
+    runs-on: ubuntu-latest
+    needs: [lint, typecheck, test]
+    if: github.event_name == 'release' || github.event_name == 'workflow_dispatch'
+    steps:
+      - uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+      - name: Install system deps
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq ffmpeg
+      - name: Install dependencies
+        run: |
+          pip install -e ".[dev,reframe]"
+          pip install pyinstaller
+      - name: Build binary
+        run: |
+          pyinstaller --clean --noconfirm \
+            --name clipflow \
+            --onefile \
+            --add-data "clipflow/static:clipflow/static" \
+            --add-data "clipflow/data:data" \
+            --hidden-import=clipflow.ai \
+            --hidden-import=clipflow.audio_fx \
+            --hidden-import=clipflow.brand \
+            --hidden-import=clipflow.captions \
+            --hidden-import=clipflow.config \
+            --hidden-import=clipflow.deps \
+            --hidden-import=clipflow.editor \
+            --hidden-import=clipflow.export \
+            --hidden-import=clipflow.facecam \
+            --hidden-import=clipflow.gpu \
+            --hidden-import=clipflow.jobs \
+            --hidden-import=clipflow.live \
+            --hidden-import=clipflow.logging_setup \
+            --hidden-import=clipflow.media \
+            --hidden-import=clipflow.projects \
+            --hidden-import=clipflow.publish \
+            --hidden-import=clipflow.queue \
+            --hidden-import=clipflow.reframe \
+            --hidden-import=clipflow.render_check \
+            --hidden-import=clipflow.settings \
+            --hidden-import=clipflow.templates \
+            --hidden-import=clipflow.translation \
+            --hidden-import=clipflow.zoom \
+            clipflow/app.py
+      - name: Test binary
+        run: |
+          ./dist/clipflow --help || true
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: clipflow-Linux-${{ github.ref_name }}
+          path: dist/clipflow
+          retention-days: 7
+
+  # ============================================================
+  # RELEASE
+  # ============================================================
+  release:
+    name: Create Release Assets
+    runs-on: ubuntu-latest
+    needs: [build-windows, build-installer, build-linux]
+    if: github.event_name == 'release'
+    permissions:
+      contents: write
+    steps:
+      - name: Download Windows EXE dir
+        uses: actions/download-artifact@v4
+        with:
+          name: ClipFlow-Windows-${{ github.ref_name }}
+          path: release/windows/
+      - name: Download Windows Installer
+        uses: actions/download-artifact@v4
+        with:
+          name: ClipFlow-Installer-${{ github.ref_name }}
+          path: release/
+      - name: Download Linux binary
+        uses: actions/download-artifact@v4
+        with:
+          name: clipflow-Linux-${{ github.ref_name }}
+          path: release/
+      - name: Create checksums
+        run: |
+          cd release
+          sha256sum * windows/* 2>/dev/null || sha256sum windows/* > SHA256SUMS.txt
+          cat SHA256SUMS.txt
+      - name: Upload to release
+        uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            release/ClipFlow_Setup_v*.exe
+            release/windows/ClipFlow.exe
+            release/clipflow
+            release/SHA256SUMS.txt

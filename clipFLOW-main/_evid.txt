@@ -1,0 +1,19 @@
+=== ultimos 4 work dirs de c73ad7242c ===
+ live-c73ad7242c-0d74af  (16:49:58)
+    16:49:56  list.txt  880 B
+    16:49:58  merge.mp4  57751721 B
+    16:50:53  exact.mp4  15910169 B
+ live-c73ad7242c-256916  (16:48:40)
+    16:48:38  list.txt  880 B
+    16:48:39  merge.mp4  80667038 B
+    16:49:38  exact.mp4  19500028 B
+ live-c73ad7242c-ce0a9a  (16:46:00)
+    16:45:58  list.txt  880 B
+    16:46:00  merge.mp4  92852281 B
+    16:47:06  exact.mp4  23920801 B
+ live-c73ad7242c-31cdf1  (16:43:51)
+    16:43:50  list.txt  880 B
+    16:43:51  merge.mp4  89990117 B
+    16:44:57  exact.mp4  21431873 B
+
+hora actual: 16:50:53

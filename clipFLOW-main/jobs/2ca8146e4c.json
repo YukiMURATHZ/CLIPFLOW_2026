@@ -1,0 +1,86 @@
+{
+  "id": "2ca8146e4c",
+  "source": "C:\\Users\\dm082\\AppData\\Local\\Temp\\cf_final_test-w56dphoh\\test_input.mp4",
+  "status": "error",
+  "progress": 62,
+  "message": "Error: [WinError 267] The directory name is invalid",
+  "log": [
+    {
+      "t": "02:22:10",
+      "msg": "Descargando audio (solo audio, sin video)"
+    },
+    {
+      "t": "02:22:10",
+      "msg": "Pre-transcripción ligera completa (tiny)"
+    },
+    {
+      "t": "02:22:43",
+      "msg": "Pre-transcripción lista: 0 palabras"
+    },
+    {
+      "t": "02:22:43",
+      "msg": "Aviso: CUDA no funcional para 'tiny' (cublas64_12.dll, memoria, etc.), usando CPU."
+    },
+    {
+      "t": "02:22:43",
+      "msg": "Buscando momentos por volumen y silencios"
+    },
+    {
+      "t": "02:22:45",
+      "msg": "Aviso: sin transcripción ligera, omito puntuación semántica."
+    },
+    {
+      "t": "02:22:45",
+      "msg": "Sin picos claros: dividiendo el video en partes (respaldo)"
+    },
+    {
+      "t": "02:22:45",
+      "msg": "Ajuste por frases desactivado o sin transcripción"
+    },
+    {
+      "t": "02:22:45",
+      "msg": "2 momentos encontrados"
+    },
+    {
+      "t": "02:23:24",
+      "msg": "Momento 1: transcribiendo 60 s"
+    },
+    {
+      "t": "02:24:32",
+      "msg": "Momento 2: transcribiendo 60 s"
+    },
+    {
+      "t": "02:24:37",
+      "msg": "2 momentos · voz e imagen analizadas"
+    },
+    {
+      "t": "02:24:58",
+      "msg": "Títulos y puntuación listos"
+    },
+    {
+      "t": "02:24:58",
+      "msg": "Renderizando clip 1/2: Análisis de audio de un fragmento de video (origen: respaldo)"
+    },
+    {
+      "t": "02:32:38",
+      "msg": "Error: [WinError 267] The directory name is invalid"
+    }
+  ],
+  "clips": [],
+  "created": 1796624530.1857765,
+  "layout": "face",
+  "attempts": 0,
+  "language": "es",
+  "settings_phase1": {
+    "enabled": true,
+    "pretranscribe_enabled": true,
+    "semantic_enabled": true,
+    "phrase_snap_enabled": true,
+    "pretranscribe_model": "tiny",
+    "weights": {
+      "semantic": 0.45,
+      "volume": 0.3,
+      "visual": 0.25
+    }
+  }
+}

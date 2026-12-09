@@ -1,0 +1,159 @@
+{
+  "id": "290daaa2a4",
+  "source": "C:\\Users\\dm082\\AppData\\Local\\Temp\\cf_final_test-k5tylxjc\\test_input.mp4",
+  "status": "error",
+  "progress": 80,
+  "message": "Error: [WinError 267] The directory name is invalid",
+  "log": [
+    {
+      "t": "01:12:06",
+      "msg": "Descargando audio (solo audio, sin video)"
+    },
+    {
+      "t": "01:12:06",
+      "msg": "Pre-transcripción ligera completa (tiny)"
+    },
+    {
+      "t": "01:12:12",
+      "msg": "Pre-transcripción lista: 0 palabras"
+    },
+    {
+      "t": "01:12:12",
+      "msg": "Buscando momentos por volumen y silencios"
+    },
+    {
+      "t": "01:12:12",
+      "msg": "Aviso: sin transcripción ligera, omito puntuación semántica."
+    },
+    {
+      "t": "01:12:12",
+      "msg": "Sin picos claros: dividiendo el video en partes (respaldo)"
+    },
+    {
+      "t": "01:12:12",
+      "msg": "Ajuste por frases desactivado o sin transcripción"
+    },
+    {
+      "t": "01:12:12",
+      "msg": "2 momentos encontrados"
+    },
+    {
+      "t": "01:12:21",
+      "msg": "Momento 1: transcribiendo 60 s"
+    },
+    {
+      "t": "01:12:32",
+      "msg": "Momento 2: transcribiendo 60 s"
+    },
+    {
+      "t": "01:12:34",
+      "msg": "2 momentos · voz e imagen analizadas"
+    },
+    {
+      "t": "01:12:47",
+      "msg": "Títulos y puntuación listos"
+    },
+    {
+      "t": "01:12:47",
+      "msg": "Renderizando clip 1/2: Análisis de audio de un fragmento de video (origen: respaldo)"
+    },
+    {
+      "t": "01:21:05",
+      "msg": "Guardando ventana fuente para edición (±30 s)"
+    },
+    {
+      "t": "01:21:53",
+      "msg": "Clip 1 listo: Análisis de audio de un fragmento de video"
+    },
+    {
+      "t": "01:21:53",
+      "msg": "Renderizando clip 2/2: Análisis de un fragmento de audio (origen: respaldo)"
+    },
+    {
+      "t": "01:29:11",
+      "msg": "Error: [WinError 267] The directory name is invalid"
+    }
+  ],
+  "clips": [
+    {
+      "id": "290daaa2a4-1",
+      "job": "290daaa2a4",
+      "title": "Análisis de audio de un fragmento de video",
+      "hook": "¿Qué se puede extraer de un audio de video?",
+      "score": 36.9,
+      "visual": 15.6,
+      "semantic_score": 40.0,
+      "score_breakdown": {
+        "semantic": 40.0,
+        "volume": 50.0,
+        "visual": 15.6,
+        "weights": {
+          "semantic": 0.45,
+          "volume": 0.3,
+          "visual": 0.25
+        }
+      },
+      "reason": null,
+      "clip_source": "respaldo",
+      "start": 0,
+      "end": 60,
+      "source_start": 0,
+      "source_end": 60,
+      "original_source_start": 0,
+      "original_source_end": 60,
+      "duration": 62,
+      "intro": 2,
+      "source": "C:\\Users\\dm082\\AppData\\Local\\Temp\\cf_final_test-k5tylxjc\\test_input.mp4",
+      "source_url": "C:\\Users\\dm082\\AppData\\Local\\Temp\\cf_final_test-k5tylxjc\\test_input.mp4",
+      "file": "data/clips/290daaa2a4/clip_01.mp4",
+      "thumb": "data/clips/290daaa2a4/clip_01.jpg",
+      "srt": "data/clips/290daaa2a4/clip_01.srt",
+      "created": 1796620865.0318866,
+      "live": false,
+      "reframe_mode": "face",
+      "detector_used": "yunet",
+      "reframe_fallback": false,
+      "reframe_reason": "ok",
+      "versions": [],
+      "phase4": {
+        "subtitle_template": "minimal",
+        "subtitle_keywords": false,
+        "subtitle_emojis": false,
+        "brand_logo": false,
+        "intro": false,
+        "outro": false,
+        "zoom": false,
+        "progress_bar": false,
+        "loudnorm": true,
+        "denoise": false,
+        "silence_trim": false,
+        "music": false,
+        "music_track": ""
+      },
+      "phase4_warnings": [],
+      "silence_trim": {},
+      "source_window": {
+        "path": "data/sources/290daaa2a4-1/source_window.mp4",
+        "window_start": 0.0,
+        "window_end": 90.0,
+        "expires_at": 1797225713.251258
+      }
+    }
+  ],
+  "created": 1796620326.2360227,
+  "layout": "face",
+  "attempts": 0,
+  "language": "es",
+  "settings_phase1": {
+    "enabled": true,
+    "pretranscribe_enabled": true,
+    "semantic_enabled": true,
+    "phrase_snap_enabled": true,
+    "pretranscribe_model": "tiny",
+    "weights": {
+      "semantic": 0.45,
+      "volume": 0.3,
+      "visual": 0.25
+    }
+  }
+}
