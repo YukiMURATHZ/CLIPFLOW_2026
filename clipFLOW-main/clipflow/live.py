@@ -90,6 +90,10 @@ class LiveSession:
         self.clips: list[dict[str, Any]] = []
         self.baseline: list[float] = []
         self.chat_events: deque[tuple[float, float]] = deque()
+        # Chat messages detallados para análisis semántico IA
+        self.chat_messages: deque[dict[str, Any]] = deque(maxlen=500)
+        # Transcripción reciente para análisis semántico
+        self.recent_transcription: deque[dict[str, Any]] = deque(maxlen=100)
         self.started = time.time()
         self.last_cut = 0.0
         self.ready = False
@@ -109,6 +113,20 @@ class LiveSession:
         # Límite de cortes por hora
         self._corte_count: int = 0
         self._corte_window_start: float = time.time()
+
+        # === NUEVAS: Garantía de clip cada 10 min y análisis semántico ===
+        # Tiempo del último corte (para garantía de 10 min)
+        self._last_ai_cut: float = time.time()
+        # Tiempo del último análisis semántico
+        self._last_semantic_analysis: float = 0.0
+        # Intervalo de análisis semántico (cada 30 segundos)
+        self._semantic_analysis_interval: float = 30.0
+        # Intervalo mínimo garantizado de clip (10 minutos = 600 segundos)
+        self._min_clip_interval: float = 600.0
+        # Momentos detectados por IA pendientes de corte
+        self._pending_ai_moments: list[dict[str, Any]] = []
+        # Notificación de "no hubo momento" enviada
+        self._no_moment_notified: bool = False
 
     _LOG_MAX_BYTES = 512 * 1024
     # El lector trunca el log antes de escribir cada trozo: el tamaño máximo
@@ -249,6 +267,45 @@ class LiveSession:
     def _segments(self) -> list[Path]:
         return sorted(self.dir.glob("seg_*.ts"), key=lambda p: p.name)
 
+    def _validate_stream_health(self) -> bool:
+        """Valida que el stream tenga segmentos recientes y saludables."""
+        try:
+            segs = self._segments()
+            if len(segs) < 3:
+                return False
+            
+            # Verificar que los segmentos recientes tienen tamaño razonable
+            recent = segs[-5:]  # Últimos 5 segmentos
+            for seg in recent:
+                size = seg.stat().st_size
+                if size < 50000:  # < 50KB = segmento corrupto/vacío
+                    return False
+            
+            # Verificar que el último segmento es reciente (< 30s)
+            last_seg = segs[-1]
+            mtime = last_seg.stat().st_mtime
+            if time.time() - mtime > 30:
+                return False
+            
+            return True
+        except Exception:
+            return False
+
+    def _filter_healthy_segments(self, segs: list[Path]) -> list[Path]:
+        """Filtra segmentos corruptos o muy pequeños."""
+        healthy = []
+        for seg in segs:
+            try:
+                size = seg.stat().st_size
+                if size >= 50000:  # >= 50KB
+                    # Verificar duración razonable
+                    dur = media.probe_duration(seg) or 0
+                    if 2.0 <= dur <= 15.0:  # Entre 2 y 15 segundos
+                        healthy.append(seg)
+            except Exception:
+                continue
+        return healthy
+
     def _measure(self) -> float:
         segs = self._segments()
         if not segs:
@@ -273,6 +330,56 @@ class LiveSession:
         older = sum(w for t, w in self.chat_events if 40 < now - t <= 300)
         base = max(1.0, older / 26.0)
         return float(np.clip((recent / base - 1.6) / 3.0 * 100, 0, 100))
+
+    def _run_semantic_analysis(self, now: float) -> list[dict[str, Any]]:
+        """
+        Ejecuta análisis semántico IA en chat y transcripción recientes.
+        Detecta momentos virales: peleas, celos, momentos románticos, chat explosivo, etc.
+        """
+        # Solo ejecutar si ha pasado el intervalo y Ollama está disponible
+        if now - self._last_semantic_analysis < self._semantic_analysis_interval:
+            return []
+        if not ai.available():
+            return []
+        
+        try:
+            # Obtener transcripción reciente del buffer (últimos 300s)
+            # Nota: La transcripción se hace en `cut()`, así que usamos la guardada
+            recent_trans = list(self.recent_transcription)
+            
+            momentos = ai.analyze_live_semantic(
+                recent_chat_messages=list(self.chat_messages),
+                recent_transcription=recent_trans,
+                ventana_segundos=300,  # últimos 5 minutos
+                min_score=60,
+            )
+            
+            self._last_semantic_analysis = now
+            
+            # Filtrar momentos que ya pasaron o son muy cortos
+            ahora = time.time()
+            validos = []
+            for m in momentos:
+                fin_abs = m.get("fin_absoluto", 0)
+                inicio_abs = m.get("inicio_absoluto", 0)
+                if fin_abs > time.time() - 10 and fin_abs > inicio_abs + 10:  # al menos 10s y no muy viejo
+                    validos.append(m)
+            
+            if validos:
+                self._pending_ai_moments.extend(validos)
+                # Mantener solo los últimos 10 momentos
+                self._pending_ai_moments = sorted(
+                    self._pending_ai_moments[-10:], 
+                    key=lambda x: x["puntuacion"], 
+                    reverse=True
+                )
+                self._event(f"IA detectó {len(validos)} momento(s) viral(es): " + 
+                           ", ".join(f"{m['motivo']}({m['puntuacion']})" for m in validos[:3]))
+            
+            return validos
+        except Exception as e:
+            self._event(f"Error en análisis semántico IA: {e}")
+            return []
 
     def _log_once(self, reason: str, now: float, interval: float = 30.0) -> bool:
         """Registra un mensaje solo si han pasado `interval` segundos desde el último."""
@@ -347,6 +454,7 @@ class LiveSession:
 
                 auto_cut = False
                 cut_reason = ""
+                cut_source = "audio_hype"
                 if self.auto and self.ready:
                     min_interval_ok = (now - self.last_cut) >= auto_cut_min_interval
 
@@ -354,17 +462,64 @@ class LiveSession:
                     if now - self._last_cut_failed_at < self._cut_retry_wait:
                         min_interval_ok = False
 
-                    # Umbral absoluto
-                    if hype >= auto_cut_threshold and min_interval_ok:
+                    # --- DEBUG: Log estado de auto-cut cada iteración ---
+                    self._event(f"[DEBUG] monitor: ready={self.ready}, auto={self.auto}, hype={hype}, level={self.level}, "
+                                f"elapsed={int(elapsed)}, last_cut={int(now-self.last_cut)}s, "
+                                f"since_last_cut={int(now-self._last_ai_cut)}s, "
+                                f"min_interval_ok={min_interval_ok}, "
+                                f"pending_ai={len(self._pending_ai_moments)}, "
+                                f"relative_spike={relative_spike}, "
+                                f"hype>threshold={hype >= auto_cut_threshold}, "
+                                f"force_10min={now - self._last_ai_cut >= self._min_clip_interval}")
+
+                    # --- PRIORIDAD 1: Momentos detectados por IA semántica ---
+                    ai_cut = False
+                    if self._pending_ai_moments and min_interval_ok:
+                        # Tomar el momento con mayor puntuación
+                        best_moment = max(self._pending_ai_moments, key=lambda x: x["puntuacion"])
+                        if best_moment["puntuacion"] >= 70:  # Umbral alto para IA
+                            auto_cut = True
+                            cut_source = "ai_semantic"
+                            cut_reason = f"IA detectó: {best_moment['motivo']} ({best_moment['descripcion'][:50]}) - score {best_moment['puntuacion']}"
+                            # Quitar este momento de pendientes
+                            self._pending_ai_moments = [m for m in self._pending_ai_moments if m != best_moment]
+
+                    # --- PRIORIDAD 2: Forzar clip por intervalo de 10 min ---
+                    force_clip_due_to_interval = False
+                    time_since_last_cut = now - self._last_ai_cut
+                    force_clip = False
+                    if time_since_last_cut >= self._min_clip_interval:
+                        force_clip = True
+                        if not self._no_moment_notified:
+                            self._event(
+                                f"⏰ Garantía 10 min: No hubo momento viral en {int(time_since_last_cut/60)} min. "
+                                f"Forzando clip de los últimos {self.length}s."
+                            )
+                            self._no_moment_notified = True
+                    
+                    if force_clip and min_interval_ok:
                         auto_cut = True
+                        cut_source = "forced_interval"
+                        cut_reason = f"Garantía 10 min: forzando clip (último corte hace {int((now - self._last_ai_cut)/60)} min)"
+
+                    # --- PRIORIDAD 3: Umbral absoluto de hype (audio) ---
+                    elif hype >= auto_cut_threshold and min_interval_ok:
+                        cut_source = "audio_hype"
                         cut_reason = f"pico detectado (hype {hype}, umbral {auto_cut_threshold})"
+                        auto_cut = True
                     # Detección de pico por subida relativa (últimos 30s)
                     elif relative_spike and min_interval_ok:
-                        auto_cut = True
+                        cut_source = "relative_spike"
                         cut_reason = (
                             f"pico por subida relativa (hype {hype}, "
                             f"subida {self.hype - min_hype_30s}, umbral relativo {auto_cut_relative_hype})"
                         )
+                        auto_cut = True
+
+                    # --- DEBUG: Log decisión final ---
+                    if auto_cut:
+                        self._event(f"[DEBUG] AUTO-CUT DECIDIDO: source={cut_source}, reason={cut_reason[:80]}, "
+                                    f"min_interval_ok={min_interval_ok}, duration={self.length}s")
 
                     if auto_cut:
                         # Verificar límite de clips por hora
@@ -394,8 +549,9 @@ class LiveSession:
 
                                 if self.cut(int(requested_duration), auto=True):
                                     self.last_cut = now
+                                    self._last_ai_cut = now  # Actualizar para garantía 10 min
                                     self._corte_count += 1
-                                    self._event(f"corte automático: {cut_reason}")
+                                    self._event(f"corte automático [{cut_source}]: {cut_reason}")
                                 else:
                                     self._last_cut_failed_at = now
                                     if self._log_once(f"cut_failed_{cut_reason}", now):
@@ -444,8 +600,24 @@ class LiveSession:
                     except Exception:
                         continue
                     if msg and "PRIVMSG" in msg:
-                        texto = msg.split("PRIVMSG", 1)[-1].split(":", 1)[-1].strip()
-                        self.chat_events.append((time.time(), _peso(texto)))
+                        # Extraer username y mensaje
+                        # Formato: :username!username@username.tmi.twitch.tv PRIVMSG #channel :message
+                        parts = msg.split("PRIVMSG", 1)
+                        if len(parts) < 2:
+                            continue
+                        user_part = parts[0].split("!", 1)[0].lstrip(":")
+                        texto = parts[1].split(":", 1)[-1].strip()
+                        now = time.time()
+                        peso = _peso(texto)
+                        # Guardar para hype tradicional
+                        self.chat_events.append((now, peso))
+                        # Guardar mensaje detallado para análisis semántico IA
+                        self.chat_messages.append({
+                            "timestamp": now,
+                            "username": user_part,
+                            "message": texto,
+                            "weight": peso,
+                        })
         except Exception:
             pass  # el chat es opcional; la detección por audio sigue funcionando
 
@@ -455,48 +627,114 @@ class LiveSession:
         del self.events[80:]
 
     def cut(self, seconds: int | None = None, auto: bool = False, title: str | None = None) -> str | None:
+        """Corta un clip del buffer en vivo con timeouts agresivos y validación robusta."""
         if self.cutting or not self._segments():
             return None
+        
+        # Validación previa de salud del stream
+        if not self._validate_stream_health():
+            self._event("❌ Stream no saludable: segmentos corruptos o insuficientes")
+            return None
+        
         self.cutting = True
         seconds = max(60, int(seconds or self.length))  # los clips siempre pasan de 60 s
         work = config.TMP / f"live-{self.id}-{uuid.uuid4().hex[:6]}"
         work.mkdir(parents=True, exist_ok=True)
+        
+        # Circuit breaker: máximo 3 intentos fallidos consecutivos
+        if not hasattr(self, '_consecutive_failures'):
+            self._consecutive_failures = 0
+        if self._consecutive_failures >= 3:
+            self._event("❌ Circuit breaker: 3 fallos consecutivos, pausando auto-cut 5 min")
+            time.sleep(300)
+            self._consecutive_failures = 0
+        
         try:
             segs = self._segments()
+            if not segs:
+                raise RuntimeError("No hay segmentos disponibles")
+            
+            # Validar salud de segmentos antes de procesar
+            healthy_segs = self._filter_healthy_segments(segs)
+            if not healthy_segs:
+                raise RuntimeError("No hay segmentos saludables para cortar")
+            
             chosen: list[Path] = []
             total = 0.0
-            for p in reversed(segs):
+            for p in reversed(healthy_segs):
                 chosen.append(p)
-                total += media.probe_duration(p) or 6.0
+                dur = media.probe_duration(p) or 6.0
+                total += dur
                 if total >= seconds + 3:
                     break
             if total < seconds + 2:
-                raise RuntimeError(f"Faltan segundos de buffer ({int(total)} s < {seconds} s)")
+                raise RuntimeError(f"Buffer insuficiente ({int(total)}s < {seconds}s)")
             chosen.reverse()
+            
             listfile = work / "list.txt"
             listfile.write_text("".join(f"file '{p.as_posix()}'\n" for p in chosen),
                                 encoding="utf-8")
             merged = work / "merge.mp4"
-            r = media.run([config.ffmpeg(), "-y", "-loglevel", "error",
-                           "-f", "concat", "-safe", "0", "-i", str(listfile),
-                           "-c", "copy", str(merged)], timeout=300)
-            if not merged.exists():
-                raise RuntimeError(f"No se pudo unir el buffer: {r.stderr[-300:]}")
+            
+            # Unir segmentos con timeout agresivo y validación
+            try:
+                r = media.run([
+                    config.ffmpeg(), "-y", "-loglevel", "error",
+                    "-f", "concat", "-safe", "0", "-i", str(listfile),
+                    "-c", "copy", "-avoid_negative_ts", "make_zero",
+                    "-fflags", "+genpts",
+                    str(merged)
+                ], timeout=120)  # Timeout agresivo: 2 min
+            except subprocess.TimeoutExpired:
+                raise RuntimeError("Timeout uniendo segmentos (120s)")
+            
+            if not merged.exists() or merged.stat().st_size < 10000:
+                raise RuntimeError(f"Merge fallido o archivo muy pequeño: {merged.stat().st_size if merged.exists() else 0} bytes")
 
             exact = work / "exact.mp4"
-            media.run([config.ffmpeg(), "-y", "-loglevel", "error",
-                       "-sseof", f"-{seconds}", "-i", str(merged),
-                       "-c:v", "libx264", "-preset", "veryfast", "-crf", "23",
-                       "-c:a", "aac", "-b:a", "160k", str(exact)], timeout=600)
-            if not exact.exists():
-                raise RuntimeError("No se pudo recortar el buffer")
+            
+            # Recortar con timeout agresivo y re-encoding rápido
+            try:
+                media.run([
+                    config.ffmpeg(), "-y", "-loglevel", "error",
+                    "-sseof", f"-{seconds}", "-i", str(merged),
+                    "-c:v", "libx264", "-preset", "ultrafast", "-crf", "28",  # Más rápido
+                    "-c:a", "aac", "-b:a", "128k", "-ar", "44100",
+                    "-avoid_negative_ts", "make_zero",
+                    "-fflags", "+genpts",
+                    "-movflags", "+faststart",
+                    str(exact)
+                ], timeout=180)  # Timeout agresivo: 3 min
+            except subprocess.TimeoutExpired:
+                raise RuntimeError(f"Timeout recortando video ({seconds}s, timeout 180s)")
+            
+            if not exact.exists() or exact.stat().st_size < 50000:
+                raise RuntimeError(f"Recorte fallido o archivo muy pequeño: {exact.stat().st_size if exact.exists() else 0} bytes")
 
             clip_dir = config.CLIPS / f"live-{self.id}"
             clip_dir.mkdir(parents=True, exist_ok=True)
             n = len(self.clips) + 1
-            words, _ = captions.transcribe(str(exact))
+            
+            # Transcripción con timeout
+            try:
+                words, _ = captions.transcribe(str(exact))
+            except Exception as e:
+                self._event(f"⚠️ Transcripción falló, continuando sin ella: {e}")
+                words = []
+            
+            # Guardar transcripción para análisis semántico IA en vivo
+            ahora = time.time()
+            if words:
+                self.recent_transcription.append({
+                    "timestamp": ahora,
+                    "words": words,
+                })
+                # Mantener solo últimos 100 segmentos
+                while len(self.recent_transcription) > 100:
+                    self.recent_transcription.popleft()
+            
             info = ai.make_title(
-                " ".join(w["text"] for w in words)[:1400],
+                " ".join(w["text"] for w in words)[:1400] if words else "Clip en vivo",
                 hint=self.url.split("/")[-1][:100],
             )
             custom = (title or "").strip()
@@ -509,15 +747,30 @@ class LiveSession:
                 p4 = settings.phase4()
             except Exception:
                 p4 = {}
-            render_info = media.render_clip(
-                exact, info["titulo"], info["hook"], out,
-                work / "render", words=words, source=self.url, reframe_mode=mode,
-                phase4=p4,
-            )
+            
+            # Render con validación
+            try:
+                render_info = media.render_clip(
+                    exact, info["titulo"], info["hook"], out,
+                    work / "render", words=words, source=self.url, reframe_mode=mode,
+                    phase4=p4,
+                )
+            except Exception as e:
+                self._event(f"⚠️ Render falló, usando fallback simple: {e}")
+                # Fallback: copiar exact como clip final
+                import shutil
+                shutil.copy2(exact, out)
+                render_info = {"reframe_mode": "center", "detector_used": "none", "reframe_fallback": True, "reframe_reason": f"render_failed: {e}"}
+            
             if not isinstance(render_info, dict):
                 render_info = {"reframe_mode": mode, "detector_used": "none", "reframe_fallback": False, "reframe_reason": ""}
+            
+            # Verificar salida final
+            if not out.exists() or out.stat().st_size < 50000:
+                raise RuntimeError(f"Clip final inválido: {out.stat().st_size if out.exists() else 0} bytes")
+            
             meta = {
-                "id": f"live-{self.id}-{n}",
+                "id": f"live-{self.id}-{len(self.clips) + 1}",
                 "job": f"live-{self.id}",
                 "title": info["titulo"],
                 "hook": info["hook"],
@@ -562,6 +815,9 @@ class LiveSession:
                 pass
             jobs.add_to_library(meta)
             self.clips.append(meta)
+            # Actualizar timestamp del último corte (para garantía de 10 min)
+            self._last_ai_cut = time.time()
+            self._no_moment_notified = False  # Resetear notificación al hacer un corte
             self._event(f"Clip {n} listo · {info['titulo']}", clip=meta["file"], score=meta["score"])
             return meta["file"]
         except Exception as exc:
@@ -590,6 +846,12 @@ class LiveSession:
             "clips": self.clips[:30],
             "error": self.error,
             "playlist": f"/live/{self.id}/index.m3u8",
+            "last_ai_cut": self._last_ai_cut if self._last_ai_cut > 0 else None,
+            "last_cut": self.last_cut if self.last_cut > 0 else None,
+            "cutting": self.cutting,
+            "pending_ai_moments": len(self._pending_ai_moments),
+            "min_clip_interval": self._min_clip_interval,
+            "no_moment_notified": self._no_moment_notified,
         }
 
     def stop(self) -> None:

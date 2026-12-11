@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import re
+import time
 from typing import Any
 
 import requests
@@ -94,6 +95,19 @@ Devuelve exactamente: {{"titulo":"...","hook":"...","puntuacion":0}}"""
 
 SEMANTIC_REASONS = {
     "gancho", "remate", "historia completa", "opinion fuerte", "momento gracioso",
+}
+
+# Razones extendidas para análisis en vivo (incluye momentos de alto engagement)
+LIVE_SEMANTIC_REASONS = {
+    "gancho", "remate", "historia completa", "opinion fuerte", "momento gracioso",
+    "pelea", "discusion", "argumento", "conflicto", "gritos",
+    "celos", "escena de celos", "reaccion de celos",
+    "romantico", "momento romantico", "confesion", "beso", "declaracion",
+    "sorpresa", "reaccion inesperada", "plot twist", "giro inesperado",
+    "tension", "momento tenso", "suspenso", "cliffhanger",
+    "chat explosivo", "chat activo", "muchos mensajes", "spam chat",
+    "hype chat", "reaccion chat", "emotes spam",
+    "momentazo", "clipworthy", "viral moment", "engagement alto",
 }
 
 
@@ -336,6 +350,182 @@ Reglas:
         if len(deduped) >= max(8, count * 2):
             break
     return deduped
+
+
+# ---------------- Live Semantic Analysis (para auto-cut en vivo) ----------------
+
+LIVE_ANALYSIS_PROMPT = """Eres un detector de momentos virales para streams en vivo.
+Analiza los mensajes recientes del chat y/o transcripción reciente.
+Identifica momentos que generen CLIPS VIRABLES: peleas, celos, momentos románticos, sorpresas, chat explosivo, momentos tensos, momentos graciosos, revelaciones, confessiones, etc.
+
+Devuelve SOLO JSON válido en una línea:
+{"momentos":[{"inicio_relativo":30,"fin_relativo":90,"puntuacion":85,"motivo":"pelea","descripcion":"Discusión acalorada entre streamers"},{"inicio_relativo":120,"fin_relativo":180,"puntuacion":70,"motivo":"celos","descripcion":"Reacción de celos al ver a otro streamer"}]}
+
+Reglas:
+- "inicio_relativo" y "fin_relativo": SEGUNDOS RELATIVOS AL INICIO DEL VENTANA ANALIZADA (0 = ahora - ventana_segundos)
+- Ventana analizada: últimos {ventana_segundos} segundos
+- "puntuacion": 0-100 (probabilidad de ser clip viral)
+- "motivo": uno de {motivos_permitidos}
+- "descripcion": breve descripción del momento (máx 100 chars)
+- Solo momentos con puntuacion >= 60
+- Máximo 5 momentos
+- Si no hay momentos claros, devuelve {"momentos":[]}"""
+
+
+def analyze_live_semantic(
+    recent_chat_messages: list[dict[str, Any]],
+    recent_transcription: list[dict[str, Any]],
+    ventana_segundos: int = 300,  # 5 minutos de contexto
+    min_score: int = 60,
+) -> list[dict[str, Any]]:
+    """
+    Analiza chat reciente y transcripción para detectar momentos virales en vivo.
+    
+    Args:
+        recent_chat_messages: Lista de {"timestamp": float, "username": str, "message": str, "weight": float}
+        recent_transcription: Lista de {"start": float, "end": float, "text": str} (últimos 300s)
+        ventana_segundos: Ventana de análisis en segundos (default 300 = 5 min)
+        min_score: Puntuación mínima para considerar momento viral (default 60)
+    
+    Returns:
+        Lista de momentos detectados con inicio_relativo, fin_relativo, puntuacion, motivo, descripcion
+    """
+    if not available():
+        return []
+    
+    if not recent_chat_messages and not recent_transcription:
+        return []
+    
+    # Preparar contexto para el prompt
+    ahora = time.time()
+    inicio_ventana = ahora - ventana_segundos
+    
+    # Filtrar chat reciente
+    chat_reciente = [
+        msg for msg in recent_chat_messages
+        if msg.get("timestamp", 0) >= inicio_ventana
+    ][-100:]  # últimos 100 mensajes
+    
+    # Filtrar transcripción reciente
+    trans_reciente = [
+        seg for seg in recent_transcription
+        if seg.get("end", 0) >= inicio_ventana
+    ][-50:]  # últimos 50 segmentos
+    
+    # Construir texto de chat
+    chat_text = ""
+    if chat_reciente:
+        chat_lines = []
+        for msg in chat_reciente:
+            ts = msg.get("timestamp", 0)
+            rel_ts = max(0, int(ahora - ts))
+            user = msg.get("username", "anon")
+            text = msg.get("message", "")[:200]
+            weight = msg.get("weight", 1.0)
+            chat_lines.append(f"[{rel_ts}s] {user} (w:{weight:.1f}): {text}")
+        chat_text = "\n".join(chat_lines[-50:])  # últimos 50
+    
+    # Construir texto de transcripción
+    trans_text = ""
+    if trans_reciente:
+        trans_lines = []
+        for seg in trans_reciente:
+            st = seg.get("start", 0)
+            rel_st = max(0, int(ahora - st))
+            text = seg.get("text", "")[:200]
+            trans_lines.append(f"[{rel_st}s] {text}")
+        trans_text = "\n".join(trans_lines[-30:])  # últimos 30
+    
+    if not chat_text and not trans_text:
+        return []
+    
+    motivos_str = ", ".join(sorted(LIVE_SEMANTIC_REASONS))
+    
+    prompt = f"""Analiza esta actividad de stream en vivo de los últimos {ventana_segundos} segundos.
+
+CHAT RECIENTE (timestamp relativo = segundos atrás):
+{chat_text if chat_text else "(sin chat reciente)"}
+
+TRANSCRIPCIÓN RECIENTE (timestamp relativo = segundos atrás):
+{trans_text if trans_text else "(sin transcripción reciente)"}
+
+{LIVE_ANALYSIS_PROMPT.format(
+    ventana_segundos=ventana_segundos,
+    motivos_permitidos=motivos_str
+)}"""
+    
+    try:
+        system = "Eres un detector de momentos virales para streams. Respondes SOLO JSON válido."
+        raw = generate(prompt, system, timeout=45, num_predict=800, fmt="json")
+        data = _parse_json(raw)
+        
+        momentos = data.get("momentos") if isinstance(data, dict) else None
+        if not isinstance(momentos, list):
+            return []
+        
+        # Validar y filtrar
+        resultados = []
+        for m in momentos:
+            if not isinstance(m, dict):
+                continue
+            try:
+                inicio = float(m.get("inicio_relativo", 0))
+                fin = float(m.get("fin_relativo", 0))
+                score = int(float(m.get("puntuacion", 0)))
+                motivo = str(m.get("motivo", "")).strip().lower()
+                desc = str(m.get("descripcion", "")).strip()[:100]
+                
+                if fin <= inicio:
+                    continue
+                if score < min_score:
+                    continue
+                if motivo not in LIVE_SEMANTIC_REASONS:
+                    # Mapear a razón válida más cercana
+                    motivo = _normalize_live_reason(motivo)
+                
+                # Convertir a timestamps absolutos
+                inicio_abs = ahora - (ventana_segundos - inicio)
+                fin_abs = ahora - (ventana_segundos - fin)
+                
+                resultados.append({
+                    "inicio_absoluto": inicio_abs,
+                    "fin_absoluto": fin_abs,
+                    "inicio_relativo": inicio,
+                    "fin_relativo": fin,
+                    "puntuacion": score,
+                    "motivo": motivo,
+                    "descripcion": desc,
+                })
+            except (ValueError, TypeError, KeyError):
+                continue
+        
+        # Ordenar por puntuación descendente
+        resultados.sort(key=lambda x: x["puntuacion"], reverse=True)
+        return resultados[:5]
+        
+    except Exception as e:
+        return []
+
+
+def _normalize_live_reason(reason: str) -> str:
+    """Normaliza razón de live a una válida."""
+    raw = str(reason or "").strip().lower()
+    mapping = {
+        "pelea": "pelea", "discusion": "pelea", "argumento": "pelea", "conflicto": "pelea", "gritos": "pelea",
+        "celos": "celos", "escena de celos": "celos", "reaccion de celos": "celos",
+        "romantico": "romantico", "momento romantico": "romantico", "confesion": "romantico", "beso": "romantico", "declaracion": "romantico",
+        "sorpresa": "sorpresa", "reaccion inesperada": "sorpresa", "plot twist": "sorpresa", "giro inesperado": "sorpresa",
+        "tension": "tension", "momento tenso": "tension", "suspenso": "tension", "cliffhanger": "tension",
+        "chat explosivo": "chat explosivo", "chat activo": "chat explosivo", "muchos mensajes": "chat explosivo", "spam chat": "chat explosivo",
+        "hype chat": "chat explosivo", "reaccion chat": "chat explosivo", "emotes spam": "chat explosivo",
+        "momentazo": "momentazo", "clipworthy": "momentazo", "viral moment": "momentazo", "engagement alto": "momentazo",
+        "momento gracioso": "momento gracioso", "gracioso": "momento gracioso", "humor": "momento gracioso",
+        "gancho": "gancho", "remate": "remate", "historia completa": "historia completa", "opinion fuerte": "opinion fuerte",
+    }
+    for k, v in mapping.items():
+        if k in raw:
+            return v
+    return "momentazo"
 
 
 # ---------------- Fase 4: keywords/emojis local-safe ----------------

@@ -406,7 +406,7 @@
   <div class="modal-card">
     <button class="modal-close" id="modalClose" title="Cerrar">×</button>
     <div class="modal-video"><video id="modalVideo" controls playsinline></video></div>
-        <div class="modal-info editor-info">
+    <div class="modal-info editor-info">
       <h3 id="modalTitle">Clip</h3>
       <div class="clip-meta" id="modalMeta"></div>
       <div class="muted tiny" id="modalEditHint"></div>
@@ -472,6 +472,74 @@
       </div>
     </div>
   </div>
+</div>
+
+<!-- CONCLUSIÓN / PANTALLA DE ÉXITO -->
+<div class="conclusion" id="conclusion" hidden>
+  <div class="conclusion-backdrop" data-close></div>
+  <div class="conclusion-card">
+    <div class="conclusion-header">
+      <div class="conclusion-icon success">
+        <svg viewBox="0 0 24 24" width="48" height="48"><path fill="currentColor" d="M9 16.17L4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41L9 16.17z"/></svg>
+      </div>
+      <h2 id="conclusionTitle">¡Clip listo!</h2>
+      <p class="conclusion-subtitle" id="conclusionSubtitle">Tu clip está listo para publicar</p>
+    </div>
+
+    <div class="conclusion-preview">
+      <video id="conclusionVideo" controls playsinline muted></video>
+      <div class="conclusion-overlay" hidden>
+        <span class="play-icon">▶</span>
+      </div>
+    </div>
+
+    <div class="conclusion-info">
+      <h3 id="conclusionClipTitle">Título del clip</h3>
+      <div class="conclusion-meta">
+        <div class="meta-item">
+          <span class="meta-icon">⏱</span>
+          <span class="meta-label">Duración</span>
+          <span class="meta-value" id="conclusionDuration">--:--</span>
+        </div>
+        <div class="meta-item">
+          <span class="meta-icon">🎯</span>
+          <span class="meta-label">Puntuación</span>
+          <span class="meta-value" id="conclusionScore">--</span>
+        </div>
+        <div class="meta-item">
+          <span class="meta-icon">📹</span>
+          <span class="meta-label">Fuente</span>
+          <span class="meta-value" id="conclusionSource">--</span>
+        </div>
+        <div class="meta-item">
+          <span class="meta-icon">🎬</span>
+          <span class="meta-label">Formato</span>
+          <span class="meta-value" id="conclusionFormat">9:16 · MP4</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="conclusion-caption" id="conclusionCaptionBox">
+      <label>Texto para publicar</label>
+      <textarea id="conclusionCaption" readonly></textarea>
+      <button class="btn secondary" id="copyCaption">📋 Copiar texto</button>
+    </div>
+
+    <div class="conclusion-actions">
+      <button class="btn primary" id="conclusionOpenFolder">📁 Abrir carpeta</button>
+      <button class="btn primary" id="conclusionOpenYT">📺 YouTube</button>
+      <button class="btn primary" id="conclusionOpenTT">📱 TikTok</button>
+      <button class="btn secondary" id="conclusionCopyText">📋 Copiar texto</button>
+      <button class="btn secondary" id="conclusionDownload">⬇ Descargar MP4</button>
+      <button class="btn ghost" id="conclusionEdit">✏️ Editar</button>
+      <button class="btn ghost" id="conclusionClose">Cerrar</button>
+    </div>
+
+    <div class="conclusion-footer">
+      <span class="conclusion-badge success">✅ Clip generado localmente · 100% privado · Sin nube</span>
+    </div>
+  </div>
+</div>
 </div>
 
 <div id="toast" class="toast" hidden></div>

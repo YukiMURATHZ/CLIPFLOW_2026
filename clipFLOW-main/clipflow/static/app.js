@@ -1,4 +1,4 @@
-const $ = (s) => document.querySelector(s);
+﻿const $ = (s) => document.querySelector(s);
 const $$ = (s) => [...document.querySelectorAll(s)];
 
 const MAKE_LABEL = "⚡ Hacer clips";
@@ -47,7 +47,6 @@ async function api(path, opts = {}) {
   }
 }
 
-
 function toast(msg) {
   const t = $("#toast");
   t.textContent = msg;
@@ -77,6 +76,95 @@ async function copyText(text) {
     } catch (err) { return false; }
   }
 }
+
+/* ---------------------- Pantalla de Conclusión ---------------------- */
+function showConclusion(clip) {
+  const c = clip || activeClip;
+  if (!c) return;
+
+  $("#conclusionTitle").textContent = c.title || "Clip";
+  const durationSec = c.duration || Math.round((c.end - c.start) || 60);
+  const mins = Math.floor(durationSec / 60);
+  const secs = durationSec % 60;
+  $("#conclusionDuration").textContent = `${mins}:${secs.toString().padStart(2, '0')}`;
+  $("#conclusionScore").textContent = c.score || "—";
+  $("#conclusionSource").textContent = c.live ? "En vivo" : "Video";
+  $("#conclusionFormat").textContent = "9:16 · MP4";
+  $("#conclusionClipTitle").textContent = c.title || "Clip";
+  $("#conclusionCaption").value = `${c.title || "Clip"}\n${c.hook || ""}`.trim();
+
+  const video = $("#conclusionVideo");
+  video.src = "/api/file/" + c.file + "?v=" + Date.now();
+  video.load();
+
+  $("#conclusion").hidden = false;
+  window.scrollTo(0, 0);
+}
+
+function closeConclusion() {
+  $("#conclusion").hidden = true;
+  $("#conclusionVideo").pause();
+  $("#conclusionVideo").removeAttribute("src");
+}
+
+document.addEventListener("DOMContentLoaded", () => {
+  $("#conclusionClose").addEventListener("click", closeConclusion);
+  $("#conclusionClose2").addEventListener("click", closeConclusion);
+  $("#conclusion .conclusion-backdrop").addEventListener("click", closeConclusion);
+
+  $("#conclusionEdit").addEventListener("click", () => {
+    closeConclusion();
+    if (activeClip) openModal(activeClip);
+  });
+
+  $("#conclusionOpenFolder").addEventListener("click", async () => {
+    if (!activeClip) return;
+    await api("/api/open/" + activeClip.file, { method: "POST" });
+    toast("Carpeta abierta");
+  });
+
+  $("#conclusionOpenYT").addEventListener("click", async () => {
+    if (!activeClip) return;
+    try { await prepararClip(activeClip, "youtube", true); }
+    catch (e) { toast(e.message); }
+  });
+
+  $("#conclusionOpenTT").addEventListener("click", async () => {
+    if (!activeClip) return;
+    try { await prepararClip(activeClip, "tiktok", true); }
+    catch (e) { toast(e.message); }
+  });
+
+  $("#conclusionCopyText").addEventListener("click", async () => {
+    const ok = await copyText($("#conclusionCaption").value);
+    toast(ok ? "Texto copiado" : "No se pudo copiar");
+  });
+
+  $("#conclusionDownload").addEventListener("click", async () => {
+    if (!activeClip) return;
+    const a = document.createElement("a");
+    a.href = "/api/file/" + activeClip.file;
+    a.download = activeClip.file.split("/").pop();
+    a.click();
+    toast("Descargando...");
+  });
+
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape" && !$("#conclusion").hidden) closeConclusion();
+  });
+
+  const cv = $("#conclusionVideo");
+  const overlay = cv.parentElement?.querySelector(".conclusion-overlay");
+  if (cv && overlay) {
+    cv.parentElement.addEventListener("mouseenter", () => cv.play().catch(()=>{}));
+    cv.parentElement.addEventListener("mouseleave", () => cv.pause());
+  }
+
+  $("#copyCaption").addEventListener("click", async () => {
+    const ok = await copyText($("#conclusionCaption").value);
+    toast(ok ? "Texto copiado" : "No se pudo copiar");
+  });
+});
 
 /* ---------------------- Navegación ---------------------- */
 function showView(name) {
@@ -279,12 +367,12 @@ async function loadPhase4Assets() {
     const [m, b] = await Promise.all([api('/api/phase4/music'), api('/api/phase4/brand')]);
     if (m?.tracks) {
       const ms = $("#p4MusicTrack");
-      if (ms) { const cur=ms.value; ms.innerHTML = `<option value="">(Sin m\u00fasica)</option>` + m.tracks.map(t=>`<option value="${escapeHtml(t.name)}">${escapeHtml(t.name)}</option>`).join(""); if (cur) ms.value = cur; }
+      if (ms) { const cur=ms.value; ms.innerHTML = `<option value="">(Sin música)</option>` + m.tracks.map(t=>`<option value="${escapeHtml(t.name)}">${escapeHtml(t.name)}</option>`).join(""); if (cur) ms.value = cur; }
     }
     if (b?.brand) {
       phase4Brand = b.brand;
       const st = $("#p4BrandStatus");
-      if (st) st.textContent = `Logo: ${phase4Brand.has_logo?"s\u00ed":"no"} · Intro: ${phase4Brand.has_intro?"s\u00ed":"no"} · Outro: ${phase4Brand.has_outro?"s\u00ed":"no"}`;
+      if (st) st.textContent = `Logo: ${phase4Brand.has_logo?"sí":"no"} · Intro: ${phase4Brand.has_intro?"sí":"no"} · Outro: ${phase4Brand.has_outro?"sí":"no"}`;
     }
   } catch(e) { console.warn('phase4 assets', e); }
 }
@@ -376,7 +464,7 @@ async function loadPhase5Status() {
     if (d) {
       const bad = (dp.items || []).filter(x => !x.ok);
       d.textContent = bad.length
-        ? ("Pendiente: " + bad.map(x => `${x.name} (${x.fix || x.message})`).join(" ? "))
+        ? ("Pendiente: " + bad.map(x => `${x.name} (${x.fix || x.message})`).join(" · "))
         : "Todas las dependencias críticas están listas.";
     }
     const log = $("#p5LogLines");
@@ -736,7 +824,6 @@ function showJobClip(c, count) {
   a.href = src;
   a.download = (c.file || "clip.mp4").split("/").pop();
   v.play().catch(() => {});
-  // También se ve en el panel "Último clip" de En vivo.
   const lv = $("#lastClipVideo");
   if (lv.getAttribute("src") !== src) lv.src = src;
   lv.hidden = false;
@@ -767,13 +854,16 @@ async function pollJob() {
         renderClips($("#videoResults"), j.clips);
         showJobClip(j.clips[done - 1], done);
       }
-      loadLibrary(); // se refleja en INICIO y MIS CLIPS mientras sigue trabajando
+      loadLibrary();
     }
     if (j.status === "listo" || j.status === "error") {
       if (j.status === "listo") {
         toast(`Listo: ${j.clips.length} clips en tu biblioteca`);
         setStep("stepRender", "done");
         loadLibrary();
+        if (j.clips && j.clips.length > 0) {
+          showConclusion(j.clips[j.clips.length - 1]);
+        }
       } else {
         toast("Error: " + (j.message || ""));
       }
@@ -856,7 +946,7 @@ function clipCard(c) {
         <a href="${file}" download>⬇ MP4</a>
         <button class="pubBtn" data-platform="youtube">▶ YouTube</button>
         <button class="pubBtn" data-platform="tiktok">▶ TikTok</button>
-        <button class="copyBtn">⧉ Texto</button>
+        <button class="copyBtn">⬚ Texto</button>
         <button class="folderBtn" title="Abrir carpeta">📁</button>
         <button class="delBtn" title="Eliminar clip">🗑 Eliminar</button>
       </div>
@@ -1215,7 +1305,7 @@ $("#btnCancelEdit")?.addEventListener('click', async()=>{
 
 $("#btnRestoreEdit")?.addEventListener('click', async()=>{
   if(!activeClip) return;
-  if(!confirm('¿Restaurar la versión anterior de este clip?')) return;
+  if(!confirm('¿Restaurar la versión anterior de este clip?')) return.
   try{
     await api(`/api/clips/${encodeURIComponent(activeClip.id)}/restore`,{method:'POST',timeoutMs:20000});
     toast('Versión anterior restaurada');
@@ -1246,7 +1336,7 @@ $("#modalYt").addEventListener("click", async () => {
   catch (e) { toast(e.message); }
 });
 $("#modalTt").addEventListener("click", async () => {
-  if (!activeClip) return;
+  if (!activeClip) return.
   try { await prepararClip(activeClip, "tiktok", true); toast("TikTok listo: pega el texto y arrastra el MP4"); }
   catch (e) { toast(e.message); }
 });
@@ -1307,7 +1397,7 @@ $("#modalDelete").addEventListener("click", async () => {
   b.disabled = true;
   b.textContent = "Borrando…";
   try {
-    await deleteClip(activeClip);  // closeModal ya oculta el reproductor
+    await deleteClip(activeClip);
     toast("Clip eliminado");
   } catch (e) {
     toast("No se pudo eliminar: " + e.message);
@@ -1324,8 +1414,6 @@ $$(".len").forEach(b => b.addEventListener("click", () => {
   $$(".len").forEach(x => x.classList.toggle("active", x === b));
 }));
 
-// El rectángulo muestra el directo real con el reproductor oficial de cada web.
-// El buffer HLS del servidor sigue grabando aparte para poder recortar cualquier momento.
 function enlacePreview(raw) {
   const u = (raw || "").trim();
   const yt = u.match(/(?:youtube\.com\/(?:watch\?(?:.*&)?v=|embed\/|shorts\/|live\/)|youtu\.be\/)([\w-]{11})/);
@@ -1508,7 +1596,7 @@ $("#lastClipDelete").addEventListener("click", async () => {
       liveArmado = false;
       b.textContent = "🗑 Eliminar este clip";
     }, 4000);
-    return;
+    return.
   }
   clearTimeout(liveTimer);
   b.disabled = true;
@@ -1556,13 +1644,11 @@ function drawHypeChart() {
   const y = v => padY + (1 - Math.max(0, Math.min(100, v)) / 100) * (h - 2 * padY);
   const x = i => padX + (i / (HYPE_MAX - 1)) * (w - 2 * padX);
 
-  // rejilla de referencia
   g.lineWidth = 1;
   g.strokeStyle = "rgba(255,255,255,.05)";
   for (const v of [25, 50, 75]) {
     g.beginPath(); g.moveTo(padX, y(v)); g.lineTo(w - padX, y(v)); g.stroke();
   }
-  // umbral del recorte automático (72)
   g.save();
   g.setLineDash([4, 4]);
   g.strokeStyle = "rgba(255,61,134,.55)";
@@ -1576,7 +1662,6 @@ function drawHypeChart() {
     }
   }
   if (pts.length >= 2) {
-    // relleno bajo la curva con el color del nivel actual
     const grad = g.createLinearGradient(0, y(100), 0, y(0));
     grad.addColorStop(0, hexA(pts[pts.length - 1][2], 0.35));
     grad.addColorStop(1, hexA(pts[pts.length - 1][2], 0));
@@ -1587,7 +1672,6 @@ function drawHypeChart() {
     g.closePath();
     g.fillStyle = grad;
     g.fill();
-    // línea coloreada por intensidad: tranquilo → viral
     g.lineWidth = 2;
     g.lineJoin = "round";
     g.lineCap = "round";
@@ -1598,7 +1682,6 @@ function drawHypeChart() {
       g.lineTo(pts[i][0], pts[i][1]);
       g.stroke();
     }
-    // punto actual con brillo
     const last = pts[pts.length - 1];
     g.fillStyle = last[2];
     g.shadowColor = last[2];
