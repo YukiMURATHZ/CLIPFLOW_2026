@@ -1,0 +1,52 @@
+# Build artifacts
+dist/
+build/
+*.spec
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+
+# Installer
+installer_output/
+
+# Data (local user data)
+data/
+*.sqlite3
+*.sqlite3-*
+library.json
+library.lock
+
+# Logs
+*.log
+server.log
+server.err
+
+# OS
+.DS_Store
+Thumbs.db
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# Python
+.env
+.venv/
+pip-log.txt
+pip-delete-this-directory.txt
+
+# PyInstaller
+*.manifest
+*.spec
+
+# Test coverage
+htmlcov/
+.coverage
+coverage.xml
+
+# Distribution
+*.egg-info/
+.eggs/
